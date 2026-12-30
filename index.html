@@ -489,11 +489,17 @@ const label=()=>$('snd').textContent=mute?'Sound off':'Sound on';label();$('snd'
  try{if(new URL(document.referrer).origin!=='https://jkarlitz.github.io'||localStorage.getItem(K+'carried'))return;
   const t=decodeURIComponent(raw);if(/[<>]/.test(t))return;const o=JSON.parse(t),fresh=!localStorage.getItem(K+'days'),read=v=>{try{return JSON.parse(v)}catch{return null}};
   for(const k of ['days','past','look','looked','mute','named','nick','player','feet','run']){const v=o[k],now=localStorage.getItem(K+k);if(typeof v!=='string'||read(v)===null)continue;
+   if(k==='run'&&now!==null&&now!=='null')continue;
    if(fresh||now===null)localStorage.setItem(K+k,v);
    else if(k==='days'||k==='past')localStorage.setItem(K+k,JSON.stringify({...read(v),...read(now)}));
    else if(k==='feet')localStorage.setItem(K+k,JSON.stringify((+read(v)||0)+(+read(now)||0)))}
   localStorage.setItem(K+'carried','1')}catch{}})();
 let days=get('days',{}),S=get('run',null),tick=0,walk=0;if(S&&S.mode==='practice')S=null;
+/* Another tab may have played since this one opened, so read what is saved before starting, saving or coming back to this tab. */
+const sync=()=>{days={...days,...get('days',{})}},SAVES=(()=>{try{localStorage.setItem('dukrillion-test','1');localStorage.removeItem('dukrillion-test');return true}catch{return false}})();
+function goOn(){sync();if(days[dayNo()]){home();return true}const r=get('run',null);if(r&&r.mode==='daily'&&r.day===dayNo()&&r.res.length<7&&r.ids.every(P)){S=r;draw();return true}}
+const back=()=>{if(document.visibilityState!=='hidden'&&$('go')){const n=Object.keys(days).length;sync();if(days[dayNo()]||Object.keys(days).length!==n)home()}};
+addEventListener('pageshow',e=>{if(e.persisted)back()});document.addEventListener('visibilitychange',back);
 const fmt=n=>n.toLocaleString('en-US'),sum=r=>r.reduce((s,x)=>s+x.p,0),alt=p=>Math.round(BASE+p*(TOP-BASE)/700);
 const mark=e=>MARKS.filter(m=>m[0]<=e).pop()[1],P=id=>BANK.find(p=>p.id===id);
 function place(p){const e=alt(p);cur=p;{const i=MARKS.filter(m=>m[0]<=e).length-1;if(i>shown)arrive(i);shown=i}const h=(e-BASE)/(TOP-BASE)*100;$("bar").firstChild.style.width=h+"%";$("rail").firstChild.style.height=h+"%";document.querySelectorAll("#rail span").forEach((s,i)=>s.classList.toggle("hit",MARKS[i][0]<=e));
@@ -517,10 +523,10 @@ app.addEventListener('toggle',e=>{const d=e.target;if(!d.open||!d.dataset.q||d.c
 function start(mode,on){const d=on||dayNo(),ids=dailyIds(d);
  S={mode,day:d,ids,res:[],phase:"ask",end:Date.now()+3e3+SECS*1e3};put("run",S);draw()}
 function home(){leave();clearInterval(tick);const d=dayNo(),done=days[d];if(done)return result(done,'daily',d);hike(0);
- app.className="open";app.innerHTML=`<h1>Crimsillion</h1><p style="font-size:20px">Seven prompts about DU and Denver. The rarer your answer, the higher you climb.</p><div class="row" style="margin-top:22px"><button id="go">Start daily climb</button><button id="cal" class="alt ico">${CAL}Past climbs</button><button id="fit0" class="alt">Customize hiker</button></div>${ONLINE.url&&get('nick','')?`<p class="soft">Climbing as <b>${esc(get('nick',''))}</b> <button type="button" id="renick">Change</button></p>`:''}${rank()}<details><summary>How to play</summary><div>You get 25 seconds per prompt. Wrong guesses are free, and your first accepted answer locks in. Other answers show up after the climb, and you can explore the whole mountain and see where everyone ended up. Everyone gets the same climb each day. Past climbs lets you play earlier days.${ONLINE.url?' When you finish a daily climb, your score, answers and hiker look are saved so everyone can compare. Your nickname and score show on the leaderboard. Your answers are never shown with your name.':''}<ul>${TIER.map((t,i)=>`<li><i style="background:${TC[i]}"></i><b>${t}</b><b>${PTS[i]} points</b></li>`).join("")}</ul></div></details>`;
+ app.className="open";app.innerHTML=`<h1>Crimsillion</h1><p style="font-size:20px">Seven prompts about DU and Denver. The rarer your answer, the higher you climb.</p><div class="row" style="margin-top:22px"><button id="go">Start daily climb</button><button id="cal" class="alt ico">${CAL}Past climbs</button><button id="fit0" class="alt">Customize hiker</button></div>${SAVES?'':'<p>This browser is not saving your climbs. Open crimsillion.com in Safari or Chrome instead.</p>'}${ONLINE.url&&get('nick','')?`<p class="soft">Climbing as <b>${esc(get('nick',''))}</b> <button type="button" id="renick">Change</button></p>`:''}${rank()}<details><summary>How to play</summary><div>You get 25 seconds per prompt. Wrong guesses are free, and your first accepted answer locks in. Other answers show up after the climb, and you can explore the whole mountain and see where everyone ended up. Everyone gets the same climb each day. Past climbs lets you play earlier days.${ONLINE.url?' When you finish a daily climb, your score, answers and hiker look are saved so everyone can compare. Your nickname and score show on the leaderboard. Your answers are never shown with your name.':''}<ul>${TIER.map((t,i)=>`<li><i style="background:${TC[i]}"></i><b>${t}</b><b>${PTS[i]} points</b></li>`).join("")}</ul></div></details>`;
  $('fit0').onclick=dress;$('cal').onclick=()=>pastList();$('go').onclick=begin;if($('renick'))$('renick').onclick=()=>signup('',1)}
 function lock(a){clearInterval(tick);const id=S.ids[S.res.length];S.res.push(a?{id,a:a.n,t:a.t,p:PTS[a.t],u:a.u}:{id,a:'',p:0});S.phase='show';if(S.res.length===7){feet+=alt(sum(S.res))-BASE;put("feet",feet)}tone(a?[[440,0,.18],[554,.09,.18],[659,.18,.25],...(a.t>2?[[880,.28,.5]]:[])]:[[220,0,.2],[175,.14,.3]]);
- if(S.res.length===7&&S.mode==='daily'){days[S.day]=S.res;put('days',days)}if(S.res.length===7&&S.mode==='past'){const b=get('past',{});b[S.day]=Math.max(b[S.day]||0,sum(S.res));put('past',b)}put('run',S);draw();if(a&&a.t===4)snow()}
+ if(S.res.length===7&&S.mode==='daily'){sync();days[S.day]??=S.res;put('days',days)}if(S.res.length===7&&S.mode==='past'){const b=get('past',{});b[S.day]=Math.max(b[S.day]||0,sum(S.res));put('past',b)}put('run',S);draw();if(a&&a.t===4)snow()}
 function draw(){clearInterval(tick);app.className="";const n=S.res.length;hike(sum(S.res));
  if(S.phase==='ask'){const wait=S.end-SECS*1e3-Date.now();if(wait>0){app.className="open";let c=0;const f=()=>{const l=Math.ceil((S.end-SECS*1e3-Date.now())/1e3);if(l<=0)return draw();if(l!==c){c=l;app.innerHTML=`<div class="count" role="status">${l}</div>`;tone([[330,0,.12]])}};tick=setInterval(f,60);return f()}
   const p=P(S.ids[n]);
@@ -614,13 +620,13 @@ function dress(){clearInterval(tick);app.className='dress';scrollTo(0,0);
 /* ---------- A nickname comes before the daily climb. The name is checked now and saved with the score. ---------- */
 async function vet(w){if(!/^[A-Za-z0-9À-ÖØ-öø-ÿ ._'-]{1,16}$/.test(w)||!/[A-Za-z0-9À-ÖØ-öø-ÿ]/.test(w))return 'letters';
  try{const s=await Promise.race([ask('climb_names',{p_day:dayNo(),p_player:me(),p_name:w}),new Promise((_,no)=>setTimeout(()=>no(Error('slow')),5e3))]);if(s.problem&&s.problem!=='closed')return s.problem;return s.top.some(x=>!x.you&&!x.anon&&x.name.toLowerCase()===w.toLowerCase())?'taken':null}catch{return null}}
-async function begin(){const w=get('nick','');if(!ONLINE.url)return start('daily');if(!w)return signup();const g=$('go');g.disabled=true;g.textContent='Getting ready...';const p=await vet(w);if(!g.isConnected)return;p?signup(NICK[p]||NICK.word):start('daily')}
+async function begin(){if(goOn())return;try{if(!/firefox/i.test(navigator.userAgent))navigator.storage?.persist?.().catch(()=>{})}catch{}const w=get('nick','');if(!ONLINE.url)return start('daily');if(!w)return signup();const g=$('go');g.disabled=true;g.textContent='Getting ready...';const p=await vet(w);if(!g.isConnected)return;p?signup(NICK[p]||NICK.word):goOn()||start('daily')}
 function signup(note,only){clearInterval(tick);app.className='open';scrollTo(0,0);
  app.innerHTML=`<h2>Pick a nickname</h2><p>This is your name on today's leaderboard. Everyone who plays can see it.</p><form id="f" class="row"><input id="callme" aria-label="Your nickname" maxlength="16" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="go" placeholder="Your nickname"><button>${only?'Save':'Start daily climb'}</button><button type="button" class="alt" id="nope">Back</button></form><p id="msg" class="soft" role="status">${note||'Use 1 to 16 letters or numbers.'}</p>`;
  const i=$('callme');i.value=get('nick','');i.focus({preventScroll:true});i.select();refit();$('nope').onclick=home;
  $('f').onsubmit=async v=>{v.preventDefault();const w=i.value.trim().replace(/\s+/g,' '),b=$('f').querySelector('button');if(b.disabled)return;b.disabled=true;$('msg').textContent='Checking...';const p=await vet(w);if(!i.isConnected)return;b.disabled=false;
   if(p){$('msg').textContent=NICK[p]||NICK.word;i.classList.remove('shake');void i.offsetWidth;i.classList.add('shake');i.focus({preventScroll:true});i.select();refit();return}
-  put('nick',w);only?home():start('daily')}}
+  put('nick',w);if(only)return home();if(!goOn())start('daily')}}
 /* ---------- Past climbs: just for fun, so they never touch the leaderboard, streak or stats ---------- */
 const CAL='<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16v14H4zM4 10.500h16M8 3v4M16 3v4"/><path d="M10 13l4 2.500-4 2.500z" fill="currentColor" stroke-width="1"/></svg>';
 const dateOf=(d,o={weekday:'short',month:'short',day:'numeric'})=>new Date(Date.UTC(2026,11,21+d)).toLocaleDateString('en-US',{...o,timeZone:'UTC'});
@@ -632,6 +638,6 @@ let calMax=0;function pastList(more){clearInterval(tick);const t=dayNo(),best=ge
 /* A refresh mid-climb resumes the same prompt with the clock still running. */
 $("rail").innerHTML="<i></i>"+MARKS.map(m=>`<span style="bottom:${(m[0]-BASE)/(TOP-BASE)*100}%">${m[1]}</span>`).join("");
 size();document.fonts?.ready.then(()=>{chunks.clear();if(calm)paint(20)});addEventListener("resize",size);place(0);if(!calm)requestAnimationFrame(loop);
-if(S&&(S.mode!=='daily'||S.day===dayNo())&&S.ids.every(P))draw();else home();
+if(S&&(S.mode!=='daily'||S.day===dayNo())&&S.ids.every(P)&&!(S.mode==='daily'&&S.res.length===7&&days[S.day]))draw();else home();
 }
 </script></body></html>
